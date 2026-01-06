@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎬 Liquid Vote - Sripatum Film</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Anuphan', sans-serif; 
+            background: radial-gradient(at top left, #1e293b, #020617);
+            min-height: screen; color: #f8fafc; overflow-x: hidden;
+        }
+        .liquid-glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .btn-liquid {
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.8) 0%, rgba(217, 119, 6, 0.8) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-liquid:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 10px 20px rgba(251, 191, 36, 0.3); }
+        input[type="range"] { appearance: none; background: rgba(255,255,255,0.1); border-radius: 1rem; height: 0.5rem; }
+        input[type="range"]::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; background: #fbbf24; border-radius: 50%; border: 5px solid #0f172a; cursor: pointer; box-shadow: 0 0 15px rgba(251, 191, 36, 0.5); }
+    </style>
+</head>
+<body class="p-6">
+    <div class="fixed top-6 right-6 z-[60] flex gap-2 p-1 liquid-glass rounded-full px-2 py-1.5">
+        <button onclick="setLanguage('th')" id="btn-th" class="px-3 py-1 rounded-full text-[10px] font-bold transition duration-300">TH</button>
+        <button onclick="setLanguage('en')" id="btn-en" class="px-3 py-1 rounded-full text-[10px] font-bold transition duration-300">EN</button>
+    </div>
+
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center p-6 bg-[#020617]/80 backdrop-blur-xl">
+        <div class="liquid-glass w-full max-w-sm p-12 text-center">
+            <div class="text-6xl mb-8 animate-pulse">🎬</div>
+            <h1 id="t-welcome" class="text-3xl font-bold mb-3 tracking-tight"></h1>
+            <p id="t-login-desc" class="text-slate-400 mb-10 text-sm font-light"></p>
+            <input type="text" id="nickname-input" class="w-full bg-white/5 border border-white/10 rounded-2xl p-5 text-center text-xl text-yellow-400 mb-8 outline-none focus:border-yellow-500/50 transition">
+            <button onclick="userLogin()" id="t-login-btn" class="w-full btn-liquid py-5 rounded-2xl text-black font-black uppercase tracking-widest shadow-lg"></button>
+        </div>
+    </div>
+
+    <div id="main-content" class="max-w-xl mx-auto hidden pt-12">
+        <header class="flex justify-between items-center mb-16 px-4">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-yellow-500 to-orange-600 flex items-center justify-center font-bold text-black text-xl shadow-lg">P</div>
+                <div>
+                    <p id="t-profile" class="text-slate-500 text-[9px] uppercase tracking-[0.3em] font-black"></p>
+                    <h2 id="display-name" class="text-2xl font-bold text-white italic leading-none"></h2>
+                </div>
+            </div>
+            <button onclick="userLogout()" id="t-logout" class="text-slate-500 text-[10px] uppercase font-bold hover:text-red-400 transition"></button>
+        </header>
+
+        <div id="poll-list" class="space-y-8 px-2">
+            <h3 id="t-list-title" class="text-sm font-black uppercase tracking-widest text-slate-400 flex items-center gap-3"></h3>
+            <div id="polls-container" class="space-y-5"></div>
+        </div>
+
+        <div id="vote-form" class="hidden animate-in slide-in-from-bottom-10 duration-700 px-2">
+            <button onclick="showPolls()" class="text-slate-400 mb-8 flex items-center text-xs font-bold uppercase tracking-widest hover:text-white transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7" /></svg>
+                <span id="t-back"></span>
+            </button>
+            <div class="liquid-glass p-10 shadow-2xl relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-yellow-500 via-orange-500 to-yellow-500"></div>
+                <h2 id="poll-title" class="text-3xl font-black mb-12 text-white leading-tight"></h2>
+                <div id="criteria-container" class="space-y-12"></div>
+                <button onclick="submitVotes()" id="t-submit" class="mt-16 w-full btn-liquid text-black font-black py-6 rounded-[1.5rem] shadow-2xl uppercase tracking-widest text-lg"></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const db = supabase.createClient('https://iiryzucuufcwkeqoxrch.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlpcnl6dWN1dWZjd2tlcW94cmNoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc2OTMxOTEsImV4cCI6MjA4MzI2OTE5MX0.kDUVyPH6D8yD5flcIiMcXLpr88ecEfNXcDmdNpSTlD4');
+        let currentLang = localStorage.getItem('lang') || 'th';
+        let currentUser = localStorage.getItem('voter_name');
+
+        const translations = {
+            th: { welcome: "ยินดีต้อนรับ", loginDesc: "ระบุชื่อเล่นเพื่อเริ่มการให้คะแนน", placeholder: "ชื่อเล่นของคุณ...", loginBtn: "เข้าสู่ระบบโหวต", profile: "STUDENT PROFILE", logout: "SIGN OUT", listTitle: "PROJECTS LIST", voted: "โหวตแล้ว", notVoted: "ยังไม่ได้โหวต", back: "BACK TO LIST", submit: "CONFIRM VOTE", voteBtn: "โหวต", votedAlert: "คุณให้คะแนนเรื่องนี้ไปแล้ว", confirmAlert: "ส่งคะแนนเรียบร้อย ขอบคุณครับ!" },
+            en: { welcome: "Welcome", loginDesc: "Enter nickname to start evaluation", placeholder: "Your nickname...", loginBtn: "Login to Vote", profile: "STUDENT PROFILE", logout: "SIGN OUT", listTitle: "PROJECTS LIST", voted: "Voted", notVoted: "Pending", back: "BACK TO LIST", submit: "SUBMIT VOTE", voteBtn: "VOTE", votedAlert: "Already voted for this project", confirmAlert: "Submission successful. Thank you!" }
+        };
+
+        function setLanguage(lang) { currentLang = lang; localStorage.setItem('lang', lang); updateUI(); if (currentUser) loadPolls(); }
+        function updateUI() {
+            const t = translations[currentLang];
+            document.getElementById('t-welcome').innerText = t.welcome;
+            document.getElementById('t-login-desc').innerText = t.loginDesc;
+            document.getElementById('nickname-input').placeholder = t.placeholder;
+            document.getElementById('t-login-btn').innerText = t.loginBtn;
+            document.getElementById('t-profile').innerText = t.profile;
+            document.getElementById('t-logout').innerText = t.logout;
+            document.getElementById('t-list-title').innerText = t.listTitle;
+            document.getElementById('t-back').innerText = t.back;
+            document.getElementById('t-submit').innerText = t.submit;
+            document.getElementById('btn-th').className = `px-3 py-1 rounded-full text-[10px] font-bold ${currentLang === 'th' ? 'bg-yellow-500 text-black' : 'text-slate-500'}`;
+            document.getElementById('btn-en').className = `px-3 py-1 rounded-full text-[10px] font-bold ${currentLang === 'en' ? 'bg-yellow-500 text-black' : 'text-slate-500'}`;
+        }
+
+        function userLogin() {
+            const name = document.getElementById('nickname-input').value.trim();
+            if (!name) return;
+            localStorage.setItem('voter_name', name);
+            currentUser = name;
+            checkLogin();
+        }
+
+        function checkLogin() {
+            updateUI();
+            if (currentUser) {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('main-content').classList.remove('hidden');
+                document.getElementById('display-name').innerText = currentUser;
+                loadPolls();
+            }
+        }
+
+        async function loadPolls() {
+            const t = translations[currentLang];
+            const { data: polls } = await db.from('polls').select('*').order('id', { ascending: false });
+            const container = document.getElementById('polls-container');
+            container.innerHTML = '';
+
+            for (let p of polls) {
+                const { data: criteria } = await db.from('criteria').select('id').eq('poll_id', p.id).limit(1);
+                let hasVoted = false;
+                if (criteria.length > 0) {
+                    const { data: v } = await db.from('votes').select('id').eq('criteria_id', criteria[0].id).eq('voter_name', currentUser).limit(1);
+                    if (v.length > 0) hasVoted = true;
+                }
+
+                container.innerHTML += `
+                    <div onclick="${hasVoted ? `alert('${t.votedAlert}')` : `showVotePage(${p.id}, '${p.title}')`}" 
+                         class="liquid-glass p-8 flex justify-between items-center cursor-pointer transition-all duration-500 hover:border-yellow-500/50 hover:bg-white/5 ${hasVoted ? 'opacity-40 grayscale pointer-events-none' : ''}">
+                        <div>
+                            <h4 class="text-xl font-bold text-white mb-1 tracking-tight">${p.title}</h4>
+                            <p class="text-[9px] uppercase text-slate-500 tracking-[0.2em] font-black">${hasVoted ? t.voted : t.notVoted}</p>
+                        </div>
+                        <div class="px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest ${hasVoted ? 'bg-slate-800 text-slate-500' : 'bg-yellow-500 text-black shadow-lg shadow-yellow-500/20'}">${t.voteBtn}</div>
+                    </div>`;
+            }
+        }
+
+        async function showVotePage(id, title) {
+            document.getElementById('poll-list').classList.add('hidden');
+            document.getElementById('vote-form').classList.remove('hidden');
+            document.getElementById('poll-title').innerText = title;
+            const { data: criteria } = await db.from('criteria').select('*').eq('poll_id', id);
+            const container = document.getElementById('criteria-container');
+            container.innerHTML = criteria.map(c => `
+                <div class="space-y-6">
+                    <div class="flex justify-between items-start gap-4">
+                        <label class="text-slate-300 font-bold text-sm leading-relaxed">${c.label}</label>
+                        <span class="text-4xl font-black text-yellow-500">5</span>
+                    </div>
+                    <input type="range" min="1" max="10" value="5" data-id="${c.id}" class="w-full" oninput="this.previousElementSibling.querySelector('span').innerText = this.value">
+                </div>`).join('');
+        }
+
+        async function submitVotes() {
+            const sliders = document.querySelectorAll('input[type="range"]');
+            const votesToSave = Array.from(sliders).map(s => ({ criteria_id: s.dataset.id, score: parseInt(s.value), voter_name: currentUser }));
+            await db.from('votes').insert(votesToSave);
+            alert(translations[currentLang].confirmAlert);
+            location.reload();
+        }
+
+        function showPolls() { document.getElementById('poll-list').classList.remove('hidden'); document.getElementById('vote-form').classList.add('hidden'); }
+        function userLogout() { localStorage.removeItem('voter_name'); location.reload(); }
+        checkLogin();
+    </script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8"><title>Final Results</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>body { font-family: 'Anuphan', sans-serif; background: #020617; }</style>
+</head>
+<body class="text-slate-200 p-8 pb-20">
+    <script>if (sessionStorage.getItem('admin_session') !== 'true') window.location.href = 'admin-login.html';</script>
+
+    <div class="max-w-6xl mx-auto">
+        <div class="flex justify-between items-center mb-16">
+            <h1 class="text-4xl font-black text-yellow-500 tracking-tight italic">FINAL RANKING</h1>
+            <a href="admin-home.html" class="bg-slate-900 border border-slate-800 px-6 py-2 rounded-xl text-sm font-bold">Back to Home</a>
+        </div>
+
+        <div id="project-ranking" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-20"></div>
+
+        <h2 class="text-xl font-bold mb-8 text-blue-400 uppercase tracking-widest italic">Project Score Breakdowns</h2>
+        <div id="results-container" class="space-y-10"></div>
+    </div>
+
+    <div id="score-modal" class="hidden fixed inset-0 bg-black/95 flex items-center justify-center p-6 z-50 animate-in fade-in duration-300">
+        <div class="bg-slate-900 border border-slate-800 p-10 rounded-[3rem] w-full max-w-md shadow-2xl">
+            <h3 id="modal-title" class="text-xl font-bold text-yellow-500 mb-6 border-b border-slate-800 pb-4 leading-relaxed"></h3>
+            <div id="modal-content" class="max-h-72 overflow-y-auto space-y-3 mb-8 pr-2"></div>
+            <button onclick="document.getElementById('score-modal').classList.add('hidden')" class="w-full bg-slate-800 py-4 rounded-2xl font-black text-white hover:bg-slate-700 transition">CLOSE</button>
+        </div>
+    </div>
+
+    <script>
+        const db = supabase.createClient('https://iiryzucuufcwkeqoxrch.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlpcnl6dWN1dWZjd2tlcW94cmNoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc2OTMxOTEsImV4cCI6MjA4MzI2OTE5MX0.kDUVyPH6D8yD5flcIiMcXLpr88ecEfNXcDmdNpSTlD4');
+
+        async function loadResults() {
+            const [{ data: polls }, { data: criteria }, { data: votes }] = await Promise.all([
+                db.from('polls').select('*'), db.from('criteria').select('*'), db.from('votes').select('*')
+            ]);
+
+            let pollStats = polls.map(poll => {
+                const pollCriteria = criteria.filter(c => c.poll_id === poll.id);
+                let totalS = 0, vCount = 0, details = pollCriteria.map(item => {
+                    const itemVotes = votes.filter(v => v.criteria_id === item.id);
+                    const avg = itemVotes.length ? (itemVotes.reduce((s, v) => s + v.score, 0) / itemVotes.length).toFixed(2) : 0;
+                    totalS += itemVotes.reduce((s, v) => s + v.score, 0); vCount += itemVotes.length;
+                    return { label: item.label, avg, count: itemVotes.length, raw: itemVotes };
+                });
+                const finalAvg = vCount ? (totalS / vCount).toFixed(2) : 0;
+                return { title: poll.title, avg: parseFloat(finalAvg), details, totalVotes: vCount };
+            });
+
+            // Ranking
+            const sorted = [...pollStats].sort((a,b) => b.avg - a.avg).slice(0,3);
+            document.getElementById('project-ranking').innerHTML = sorted.map((p,i) => `
+                <div class="bg-gradient-to-b from-slate-900 to-slate-950 p-8 rounded-[2.5rem] border-2 ${i===0?'border-yellow-500 shadow-[0_0_30px_rgba(234,179,8,0.1)]':'border-slate-800'} text-center relative overflow-hidden">
+                    <div class="text-5xl mb-6">${i===0?'🥇':i===1?'🥈':'🥉'}</div>
+                    <h4 class="text-xl font-bold mb-4 line-clamp-2 min-h-[3.5rem]">${p.title}</h4>
+                    <p class="text-6xl font-black text-white">${p.avg}</p>
+                    <div class="mt-6 text-[10px] text-slate-500 font-bold uppercase tracking-widest">Total Votes: ${p.totalVotes}</div>
+                </div>`).join('');
+
+            // Details
+            document.getElementById('results-container').innerHTML = pollStats.map(p => `
+                <div class="bg-slate-900/40 border border-slate-800 p-8 rounded-[3rem]">
+                    <div class="flex justify-between items-end mb-8 border-b border-slate-800 pb-6">
+                        <h3 class="text-2xl font-black text-white italic">${p.title}</h3>
+                        <div class="text-right"><span class="text-[10px] text-slate-500 font-bold uppercase">Avg Project Score</span><p class="text-3xl font-black text-blue-500">${p.avg}</p></div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${p.details.map(d => `
+                            <div onclick="openModal('${d.label.replace(/'/g, "\\'")}', '${JSON.stringify(d.raw).replace(/'/g, "\\'")}')" 
+                                 class="bg-slate-950 p-6 rounded-2xl border border-slate-800 cursor-pointer hover:border-yellow-500/50 transition flex justify-between items-center group">
+                                <p class="text-xs text-slate-400 group-hover:text-slate-200 transition pr-4 flex-1">${d.label}</p>
+                                <div class="text-right flex-shrink-0"><span class="text-2xl font-black text-white">${d.avg}</span><span class="text-[8px] text-slate-600 block mt-1 uppercase">${d.count} VOTES</span></div>
+                            </div>`).join('')}
+                    </div>
+                </div>`).join('');
+        }
+
+        function openModal(title, rawStr) {
+            const raw = JSON.parse(rawStr);
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-content').innerHTML = raw.map(v => `
+                <div class="bg-slate-800/50 p-4 rounded-2xl flex justify-between items-center">
+                    <span class="text-slate-300 font-bold text-sm">${v.voter_name}</span>
+                    <span class="text-yellow-500 font-black text-lg">${v.score}</span>
+                </div>`).join('') || '<p class="text-slate-600 text-center py-4 italic">No vote data</p>';
+            document.getElementById('score-modal').classList.remove('hidden');
+        }
+        loadResults();
+    </script>
+</body>
+</html>

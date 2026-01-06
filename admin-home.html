@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Anuphan', sans-serif; background: #020617; }
+        .lang-active { background-color: #fbbf24; color: #000; font-weight: bold; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen text-white">
+    <script>if (sessionStorage.getItem('admin_session') !== 'true') window.location.href = 'admin-login.html';</script>
+
+    <div class="fixed top-6 right-6 z-50 flex gap-2 p-1 bg-slate-900 rounded-full border border-slate-800">
+        <button onclick="setLanguage('th')" id="btn-th" class="px-3 py-1 rounded-full text-xs transition">TH</button>
+        <button onclick="setLanguage('en')" id="btn-en" class="px-3 py-1 rounded-full text-xs transition">EN</button>
+    </div>
+    
+    <div class="max-w-md w-full p-10 bg-slate-900 rounded-[3rem] border border-slate-800 text-center shadow-2xl">
+        <h1 id="t-center" class="text-4xl font-black mb-12 text-yellow-500 italic uppercase"></h1>
+        <div class="space-y-4">
+            <a href="admin-results.html" id="t-res-btn" class="block w-full py-6 bg-blue-600 hover:bg-blue-500 rounded-2xl font-black text-xl transition shadow-lg"></a>
+            <a href="admin.html" id="t-manage-btn" class="block w-full py-6 bg-slate-800 hover:bg-slate-700 rounded-2xl font-black text-xl transition border border-slate-700"></a>
+            <button onclick="sessionStorage.clear(); location.reload();" id="t-signout" class="mt-12 text-slate-600 hover:text-red-400 underline text-sm"></button>
+        </div>
+    </div>
+
+    <script>
+        const translations = {
+            th: { center: "ศูนย์ควบคุม", res: "📊 ดูผลคะแนน & Ranking", manage: "⚙️ จัดการโปรเจกต์", out: "ออกจากระบบ Admin" },
+            en: { center: "Control Center", res: "📊 Results & Ranking", manage: "⚙️ Manage Projects", out: "Sign out Admin" }
+        };
+
+        function setLanguage(lang) {
+            localStorage.setItem('admin_lang', lang);
+            updateUI();
+        }
+
+        function updateUI() {
+            const lang = localStorage.getItem('admin_lang') || 'th';
+            const t = translations[lang];
+            document.getElementById('t-center').innerText = t.center;
+            document.getElementById('t-res-btn').innerText = t.res;
+            document.getElementById('t-manage-btn').innerText = t.manage;
+            document.getElementById('t-signout').innerText = t.out;
+            
+            document.getElementById('btn-th').className = `px-3 py-1 rounded-full text-xs ${lang === 'th' ? 'lang-active' : 'text-slate-500'}`;
+            document.getElementById('btn-en').className = `px-3 py-1 rounded-full text-xs ${lang === 'en' ? 'lang-active' : 'text-slate-500'}`;
+        }
+        updateUI();
+    </script>
+</body>
+</html>
